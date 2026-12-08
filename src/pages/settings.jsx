@@ -6,7 +6,11 @@ import { useSettings } from "../context/SettingContext";
 import Popup from "../components/interface/Popup";
 import { useEffect, useState } from "react";
 import { exportDiaries, importDiaries } from "../services/diaryService";
-import { downloadBackup, findBackupFile, uploadBackup } from "../services/googleDriveServices";
+import {
+  downloadBackup,
+  findBackupFile,
+  uploadBackup,
+} from "../services/googleDriveServices";
 import { formatDate, formatDiaryTime } from "../utils/date";
 import { useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -33,9 +37,16 @@ const Settings = () => {
   const [isSyncing, setIsSyncing] = useState(false);
   const [confirmRestoreDialog, setConfirmRestoreDialog] = useState(false);
   const [driveBackupInfo, setDriveBackupInfo] = useState(null);
+  const currentDriveBackupInfo =
+    googleToken && driveBackupInfo?.token === googleToken
+      ? driveBackupInfo.info
+      : null;
 
   const bgInputRef = useRef(null);
-  const wallpaperImage = useLiveQuery(() => db.settings.get("bg_wallpaper"), []);
+  const wallpaperImage = useLiveQuery(
+    () => db.settings.get("bg_wallpaper"),
+    [],
+  );
 
   const handleUploadWallpaper = async (e) => {
     const file = e.target.files?.[0];
@@ -50,22 +61,20 @@ const Settings = () => {
   };
 
   useEffect(() => {
-    if (!googleToken) {
-      setDriveBackupInfo(null);
-      return;
-    }
+    if (!googleToken) return;
     let cancelled = false;
     findBackupFile(googleToken)
       .then((file) => {
         if (cancelled) return;
-        setDriveBackupInfo(
-          file
+        setDriveBackupInfo({
+          token: googleToken,
+          info: file
             ? {
                 time: file.modifiedTime,
                 count: file.appProperties?.diaryCount,
               }
             : null,
-        );
+        });
       })
       .catch(() => {});
     return () => {
@@ -79,10 +88,15 @@ const Settings = () => {
       const diaries = await exportDiaries();
       const uploaded = await uploadBackup(googleToken, diaries);
       setDriveBackupInfo({
-        time: uploaded.modifiedTime,
-        count: uploaded.appProperties?.diaryCount ?? diaries.length,
+        token: googleToken,
+        info: {
+          time: uploaded.modifiedTime,
+          count: uploaded.appProperties?.diaryCount ?? diaries.length,
+        },
       });
-      setMessage(`Đã sao lưu toàn bộ ${diaries.length} nhật ký của bạn lên Google Drive`);
+      setMessage(
+        `Đã sao lưu toàn bộ ${diaries.length} nhật ký của bạn lên Google Drive`,
+      );
     } catch (err) {
       setMessage(err.message || "Sao lưu thất bại");
     } finally {
@@ -125,7 +139,10 @@ const Settings = () => {
         title="Khôi phục nhật ký"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setConfirmRestoreDialog(false)}>
+            <Button
+              variant="secondary"
+              onClick={() => setConfirmRestoreDialog(false)}
+            >
               Hủy
             </Button>
             <Button variant="danger" onClick={handleRestore}>
@@ -135,13 +152,21 @@ const Settings = () => {
         }
       >
         <p className="text-sm text-neutral-600 dark:text-zinc-400">
-          Dữ liệu trên ứng dụng sẽ bị thay thế bằng bản sao lưu trên Google Drive của bạn. Bạn có chắc muốn tiếp tục?
+          Dữ liệu trên ứng dụng sẽ bị thay thế bằng bản sao lưu trên Google
+          Drive của bạn. Bạn có chắc muốn tiếp tục?
         </p>
       </Popup>
       <header className="bg-white dark:bg-zinc-900 border-b border-neutral-200 dark:border-zinc-800">
         <div className="max-w-3xl w-full mx-auto flex items-center justify-between px-6 h-16">
-          <h1 className="text-base font-semibold text-neutral-900 dark:text-white">Cài đặt ứng dụng</h1>
-          <Button variant="ghost" icon={<X size={20} />} onClick={() => navigate("/")} aria-label="Đóng" />
+          <h1 className="text-base font-semibold text-neutral-900 dark:text-white">
+            Cài đặt ứng dụng
+          </h1>
+          <Button
+            variant="ghost"
+            icon={<X size={20} />}
+            onClick={() => navigate("/")}
+            aria-label="Đóng"
+          />
         </div>
       </header>
 
@@ -152,26 +177,45 @@ const Settings = () => {
             {/* theme switcher */}
             <div className="flex items-center justify-between">
               <div>
-                <label htmlFor="theme_switcher" className="text-sm font-medium text-neutral-900 dark:text-white cursor-pointer">
+                <label
+                  htmlFor="theme_switcher"
+                  className="text-sm font-medium text-neutral-900 dark:text-white cursor-pointer"
+                >
                   Giao diện tối
                 </label>
-                <p className="text-xs text-neutral-500 dark:text-zinc-400 mt-0.5">Giảm độ chói khi sử dụng vào ban đêm</p>
+                <p className="text-xs text-neutral-500 dark:text-zinc-400 mt-0.5">
+                  Giảm độ chói khi sử dụng vào ban đêm
+                </p>
               </div>
-              <Toggle id="theme_switcher" checked={theme === "dark"} onChange={(e) => setTheme(e.target.checked ? "dark" : "light")} />
+              <Toggle
+                id="theme_switcher"
+                checked={theme === "dark"}
+                onChange={(e) => setTheme(e.target.checked ? "dark" : "light")}
+              />
             </div>
             {/* show second */}
             <div className="flex items-center justify-between">
               <div>
-                <label htmlFor="second_toggle" className="text-sm font-medium text-neutral-900 dark:text-white cursor-pointer">
+                <label
+                  htmlFor="second_toggle"
+                  className="text-sm font-medium text-neutral-900 dark:text-white cursor-pointer"
+                >
                   Hiển thị giây trên đồng hồ
                 </label>
               </div>
-              <Toggle id="second_toggle" checked={showSecond === true} onChange={(e) => setShowSecond(e.target.checked ? true : false)} />
+              <Toggle
+                id="second_toggle"
+                checked={showSecond === true}
+                onChange={(e) => setShowSecond(e.target.checked ? true : false)}
+              />
             </div>
             {googleToken && (
               <div className="flex items-center justify-between">
                 <div>
-                  <label htmlFor="nickname_input" className="text-sm font-medium text-neutral-900 dark:text-white cursor-pointer">
+                  <label
+                    htmlFor="nickname_input"
+                    className="text-sm font-medium text-neutral-900 dark:text-white cursor-pointer"
+                  >
                     Tên gợi nhớ
                   </label>
                 </div>
@@ -193,20 +237,40 @@ const Settings = () => {
             <p className="opacity-70">Hình nền</p>
             <div className="flex items-center justify-between">
               <div>
-                <label htmlFor="wallpaper_toggle" className="text-sm font-medium text-neutral-900 dark:text-white cursor-pointer">
+                <label
+                  htmlFor="wallpaper_toggle"
+                  className="text-sm font-medium text-neutral-900 dark:text-white cursor-pointer"
+                >
                   Hiển thị hình nền
                 </label>
-                <p className="text-xs text-neutral-500 dark:text-zinc-400 mt-0.5">Tạm ẩn hình nền mà không cần xóa ảnh đã chọn</p>
+                <p className="text-xs text-neutral-500 dark:text-zinc-400 mt-0.5">
+                  Tạm ẩn hình nền mà không cần xóa ảnh đã chọn
+                </p>
               </div>
-              <Toggle id="wallpaper_toggle" checked={showWallpaper} onChange={(e) => setShowWallpaper(e.target.checked)} />
+              <Toggle
+                id="wallpaper_toggle"
+                checked={showWallpaper}
+                onChange={(e) => setShowWallpaper(e.target.checked)}
+              />
             </div>
             <div className="flex items-center gap-2 justify-between">
               <p className="text-sm text-neutral-500 dark:text-zinc-400 mt-0.5">
-                {wallpaperImage?.value ? `Đang chọn: ${wallpaperImage.value.name}` : "Chưa đặt hình nền"}
+                {wallpaperImage?.value
+                  ? `Đang chọn: ${wallpaperImage.value.name}`
+                  : "Chưa đặt hình nền"}
               </p>
-              <input ref={bgInputRef} type="file" accept="image/*" className="hidden" onChange={handleUploadWallpaper} />
+              <input
+                ref={bgInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleUploadWallpaper}
+              />
               <div className="flex gap-2">
-                <Button variant="secondary" onClick={() => bgInputRef.current?.click()}>
+                <Button
+                  variant="secondary"
+                  onClick={() => bgInputRef.current?.click()}
+                >
                   Chọn ảnh
                 </Button>
                 {wallpaperImage?.value && (
@@ -221,11 +285,15 @@ const Settings = () => {
           <div className="shadow-card px-4 py-3.5 bg-white dark:bg-zinc-900 rounded-xl flex flex-col gap-3">
             <p className="opacity-70">Sao lưu & Khôi phục</p>
             <div className="flex flex-row justify-between items-center bg-zinc-100 dark:bg-zinc-800 py-2 pl-4 pr-2 rounded-xl">
-              <span className="opacity-80 line-clamp-none">Tài khoản Google</span>
+              <span className="opacity-80 line-clamp-none">
+                Tài khoản Google
+              </span>
               {googleToken ? (
                 <div className="flex gap-3 items-center">
                   <p>
-                    <span className="pr-2 opacity-70">({googleUser?.name})</span>
+                    <span className="pr-2 opacity-70">
+                      ({googleUser?.name})
+                    </span>
                     {googleUser?.email}
                   </p>
                   <Button
@@ -252,20 +320,31 @@ const Settings = () => {
               <>
                 <p className="text-xs text-neutral-500 dark:text-zinc-400">
                   Lần sao lưu gần nhất trên Drive:{" "}
-                  {driveBackupInfo ? (
+                  {currentDriveBackupInfo ? (
                     <span className="font-medium text-neutral-700 dark:text-zinc-200">
-                      {formatDiaryTime(driveBackupInfo.time)} - {formatDate({ timestamp: driveBackupInfo.time })}
-                      {driveBackupInfo.count != null ? ` (${driveBackupInfo.count} nhật ký)` : ""}
+                      {formatDiaryTime(currentDriveBackupInfo.time)} -{" "}
+                      {formatDate({ timestamp: currentDriveBackupInfo.time })}
+                      {currentDriveBackupInfo.count != null
+                        ? ` (${currentDriveBackupInfo.count} nhật ký)`
+                        : ""}
                     </span>
                   ) : (
                     "Chưa có"
                   )}
                 </p>
                 <div className="flex gap-2">
-                  <Button variant="secondary" onClick={handleBackup} disabled={isSyncing}>
+                  <Button
+                    variant="secondary"
+                    onClick={handleBackup}
+                    disabled={isSyncing}
+                  >
                     {isSyncing ? "Đợi một chút..." : "Sao lưu lên Google Drive"}
                   </Button>
-                  <Button variant="secondary" onClick={() => setConfirmRestoreDialog(true)} disabled={isSyncing}>
+                  <Button
+                    variant="secondary"
+                    onClick={() => setConfirmRestoreDialog(true)}
+                    disabled={isSyncing}
+                  >
                     Khôi phục từ Google Drive
                   </Button>
                 </div>
